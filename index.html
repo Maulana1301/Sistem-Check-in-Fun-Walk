@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check-In & Kehadiran - Gebyar Kemerdekaan Leungsir 2026</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter, Bebas Neue, Oswald -->
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700;800;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- SheetJS for Excel Import/Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- HTML5 QR Code Scanner -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- html2pdf for direct PDF downloading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        bebas: ['Bebas Neue', 'sans-serif'],
+                        oswald: ['Oswald', 'sans-serif']
+                    },
+                    colors: {
+                        event: {
+                            red: '#8b0000',
+                            darkred: '#5c0000',
+                            black: '#111111',
+                            gold: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* PRINT STYLING - A4 STRICT */
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; margin: 0 !important; }
+            body * { visibility: hidden; }
+            #printContainer, #printContainer * { visibility: visible; }
+            #printContainer { position: absolute; left: 0; top: 0; width: 100%; background: #ffffff; }
+            .no-print { display: none !important; }
+        }
+
+        /* Gelang Chevron Clip-Path styling for strict template matching */
+        .gelang-strip-container {
+            background-color: #8b0000;
+            background-image: linear-gradient(135deg, #700000 0%, #a10000 50%, #5a0000 100%);
+        }
+
+        /* Pulse animation for scanner */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .pulse-active { animation: pulse-ring 2s infinite ease-in-out; }
+
+        .writing-mode-vertical {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-lg bg-red-700 flex items-center justify-center font-extrabold text-white text-xl shadow-md border border-red-500">
+                        81
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-lg leading-tight text-white flex items-center gap-2">
+                            LEUNGSIR FUN WALK 2026
+                            <span class="bg-red-500/30 text-red-300 text-xs px-2 py-0.5 rounded-full border border-red-500/50 hidden sm:inline-block">HUT RI Ke-81</span>
+                        </h1>
+                        <p class="text-xs text-slate-400">Sistem Check-In & Kehadiran Otomatis</p>
+                    </div>
+                </div>
+
+                <div class="hidden md:flex items-center space-x-6 text-sm">
+                    <div class="text-right">
+                        <div id="realtimeClock" class="font-mono font-semibold text-amber-400 text-base">00:00:00</div>
+                        <div class="text-[10px] text-slate-400 uppercase tracking-wider">WIB - Hari Acara</div>
+                    </div>
+                    <div class="h-8 w-px bg-slate-700"></div>
+                    <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span class="text-xs font-medium text-emerald-400">System Ready</span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex space-x-1 border-t border-slate-800 overflow-x-auto py-2 scrollbar-none">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg flex items-center gap-2 transition bg-red-600 text-white">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+                </button>
+                <button onclick="switchTab('scanner')" id="tab-scanner" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition relative">
+                    <i class="fa-solid fa-qrcode text-emerald-400"></i> Mode Check-In
+                    <span class="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-emerald-100 bg-emerald-600 rounded-full">LIVE</span>
+                </button>
+                <button onclick="switchTab('participants')" id="tab-participants" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-users"></i> Data Peserta
+                </button>
+                <button onclick="switchTab('wristbands')" id="tab-wristbands" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-id-badge text-amber-400"></i> Cetak Gelang / Barcode
+                </button>
+                <button onclick="switchTab('import')" id="tab-import" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-file-excel text-emerald-400"></i> Import Data Excel
+                </button>
+                <button onclick="switchTab('history')" id="tab-history" class="nav-tab px-4 py-2 text-xs sm:text-sm font-medium rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Riwayat Scan
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 no-print">
+
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="view-content space-y-6">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                <!-- Total Terdaftar -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between text-slate-500 mb-2">
+                        <span class="text-xs sm:text-sm font-semibold uppercase tracking-wider">Terdaftar</span>
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-users text-lg"></i>
+                        </div>
+                    </div>
+                    <div id="statTotal" class="text-2xl sm:text-4xl font-extrabold text-slate-800">0</div>
+                </div>
+
+                <!-- Sudah Hadir -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-200 bg-emerald-50/20">
+                    <div class="flex items-center justify-between text-emerald-600 mb-2">
+                        <span class="text-xs sm:text-sm font-semibold uppercase tracking-wider">Hadir</span>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-user-check text-lg"></i>
+                        </div>
+                    </div>
+                    <div id="statHadir" class="text-2xl sm:text-4xl font-extrabold text-emerald-600">0</div>
+                </div>
+
+                <!-- Belum Hadir -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-amber-200 bg-amber-50/20">
+                    <div class="flex items-center justify-between text-amber-600 mb-2">
+                        <span class="text-xs sm:text-sm font-semibold uppercase tracking-wider">Belum Hadir</span>
+                        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-user-clock text-lg"></i>
+                        </div>
+                    </div>
+                    <div id="statBelumHadir" class="text-2xl sm:text-4xl font-extrabold text-amber-600">0</div>
+                </div>
+
+                <!-- Persentase Kehadiran -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-indigo-200 bg-indigo-50/20">
+                    <div class="flex items-center justify-between text-indigo-600 mb-2">
+                        <span class="text-xs sm:text-sm font-semibold uppercase tracking-wider">Persentase</span>
+                        <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-chart-line text-lg"></i>
+                        </div>
+                    </div>
+                    <div id="statPercent" class="text-2xl sm:text-4xl font-extrabold text-indigo-600">0%</div>
+                    <div class="w-full bg-indigo-100 rounded-full h-2 mt-2 overflow-hidden">
+                        <div id="progressBar" class="bg-indigo-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Fast Actions -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-500"></i> Aksi Cepat & Walk-In
+                    </h3>
+                    <div class="grid grid-cols-1 gap-3">
+                        <button onclick="switchTab('scanner')" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-between">
+                            <span><i class="fa-solid fa-qrcode mr-2"></i> Buka Scanner Live</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <button onclick="openWalkInModal()" class="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-between border border-amber-500">
+                            <span><i class="fa-solid fa-user-plus mr-2"></i> Pendaftaran Offline / Walk-In</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <button onclick="switchTab('wristbands')" class="w-full py-3 px-4 bg-red-700 hover:bg-red-800 text-white font-semibold rounded-xl shadow-md transition flex items-center justify-between">
+                            <span><i class="fa-solid fa-file-pdf mr-2"></i> Cetak Gelang / Barcode</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <button onclick="switchTab('import')" class="w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition flex items-center justify-between">
+                            <span><i class="fa-solid fa-file-excel mr-2 text-emerald-400"></i> Import Data Excel</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Scans -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-blue-600"></i> Check-In Terbaru
+                        </h3>
+                    </div>
+                    <div id="recentScanList" class="flex-1 space-y-3 overflow-y-auto max-h-[250px] pr-1">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: SCANNER / CHECK-IN -->
+        <section id="view-scanner" class="view-content space-y-6 hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800 shadow-lg relative overflow-hidden">
+                        <div id="reader" class="w-full bg-slate-950 rounded-xl overflow-hidden min-h-[320px] flex items-center justify-center border border-slate-800">
+                            <div class="text-center p-6 text-slate-400 space-y-2">
+                                <i class="fa-solid fa-spinner fa-spin text-3xl text-emerald-400"></i>
+                                <p class="text-xs font-semibold">Menghubungkan Kamera Scanner Otomatis...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            <i class="fa-solid fa-barcode text-slate-700 mr-1"></i> Mode Input USB / Laser Scanner (Aktif Berdampingan)
+                        </label>
+                        <input type="text" id="usbScannerInput" placeholder="Arahkan USB Scanner / Ketik Kode & Scan..." 
+                            class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl px-4 py-3 focus:ring-2 focus:ring-emerald-500 outline-none font-mono font-bold">
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 space-y-4 flex flex-col">
+                    <div id="scanResultCard" class="flex-1 min-h-[300px] bg-slate-800 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition-all duration-300 shadow-lg border border-slate-700">
+                        <div class="w-16 h-16 rounded-full bg-slate-700 text-slate-400 flex items-center justify-center text-3xl mb-4">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </div>
+                        <h4 class="text-xl font-bold">KAMERA AKTIF & SIAP SCAN</h4>
+                        <p class="text-sm text-slate-400 mt-2">Arahkan barcode/QR gelang ke kamera. Sistem mencatat otomatis tanpa klik apapun.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: PARTICIPANTS -->
+        <section id="view-participants" class="view-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex justify-between items-center flex-wrap gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Daftar Peserta</h2>
+                        <p class="text-xs text-slate-500">Kelola data peserta terdaftar, status pendaftaran, dan gelang pasangan.</p>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="openWalkInModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i> Walk-In
+                        </button>
+                        
+                        <!-- Segmented Export Dropdown Button -->
+                        <div class="relative inline-block text-left">
+                            <button onclick="toggleExportMenu()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-excel"></i> Export Excel <i class="fa-solid fa-chevron-down text-[10px] ml-1"></i>
+                            </button>
+                            <div id="exportMenuDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden text-xs py-1">
+                                <button onclick="exportParticipantsExcel('ALL')" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700">
+                                    <i class="fa-solid fa-list text-emerald-600"></i> Export Semua Data
+                                </button>
+                                <button onclick="exportParticipantsExcel('HADIR')" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2 font-medium text-emerald-700 border-t border-slate-100">
+                                    <i class="fa-solid fa-user-check text-emerald-600"></i> Export Hanya Yang Hadir
+                                </button>
+                                <button onclick="exportParticipantsExcel('BELUM_HADIR')" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2 font-medium text-amber-700 border-t border-slate-100">
+                                    <i class="fa-solid fa-user-clock text-amber-600"></i> Export Belum Hadir (Sisa Kuota)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Backup & Restore Buttons -->
+                        <button onclick="backupToJson()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5" title="Download cadangan JSON">
+                            <i class="fa-solid fa-download"></i> Backup JSON
+                        </button>
+                        <button onclick="triggerRestoreInput()" class="bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Pulihkan dari file JSON">
+                            <i class="fa-solid fa-upload"></i> Restore
+                        </button>
+                        <input type="file" id="jsonFileInput" accept=".json" class="hidden" onchange="restoreFromJson(event)">
+
+                        <button onclick="openAddModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Tambah Manual
+                        </button>
+                        <button onclick="openClearDataModal()" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-trash-can"></i> Hapus Semua
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <input type="text" id="searchQuery" oninput="renderParticipantTable()" placeholder="Cari Nama / RJ / Kode Pendaftaran / WA..." class="w-full bg-slate-50 border border-slate-200 px-3 py-2 text-xs rounded-xl outline-none focus:ring-1 focus:ring-emerald-500">
+                    <select id="filterAttendance" onchange="renderParticipantTable()" class="w-full bg-slate-50 border border-slate-200 px-3 py-2 text-xs rounded-xl outline-none">
+                        <option value="ALL">Semua Kehadiran</option>
+                        <option value="HADIR">Sudah Hadir</option>
+                        <option value="BELUM_HADIR">Belum Hadir</option>
+                    </select>
+                    <select id="filterPayment" onchange="renderParticipantTable()" class="w-full bg-slate-50 border border-slate-200 px-3 py-2 text-xs rounded-xl outline-none">
+                        <option value="ALL">Semua Status Pembayaran</option>
+                        <option value="VERIFIED">Terverifikasi / Setujui</option>
+                        <option value="UNVERIFIED">Belum / Menunggu Verifikasi</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
+                                <th class="px-4 py-3.5 whitespace-nowrap">No. Peserta</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Nama Peserta</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">WhatsApp</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Kode Pendaftaran</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Status Pembayaran</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Kode QR / Gelang</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Kehadiran</th>
+                                <th class="px-4 py-3.5 whitespace-nowrap">Waktu Check-In</th>
+                                <th class="px-4 py-3.5 text-center whitespace-nowrap">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="participantTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: WRISTBANDS & PRINTING -->
+        <section id="view-wristbands" class="view-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-id-badge text-red-600"></i> Cetak Gelang & Barcode (Range / Patokan)
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">Sistem menyusun layout A4 presisi (8 Gelang Fisik / 24 Barcode Stiker per lembar).</p>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-md flex items-center gap-1.5">
+                            <i class="fa-solid fa-print"></i> Print Langsung
+                        </button>
+                        <button onclick="downloadGelangPDF()" id="btnDownloadPdf" class="bg-red-700 hover:bg-red-800 text-white px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-md flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-pdf"></i> Download PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Range and Filter Controls for Printing -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
+                    <div class="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders text-red-600"></i> Pengaturan Format & Patokan Range Cetak
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block font-semibold mb-1 text-slate-600">Mode Filter Cetak</label>
+                            <select id="printFilterMode" onchange="handlePrintFilterModeChange()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-medium outline-none focus:ring-1 focus:ring-red-500">
+                                <option value="ALL">Semua Peserta Terdaftar</option>
+                                <option value="RANGE">Berdasarkan Range Nomor RJ</option>
+                                <option value="MANUAL">Pilih Manual Peserta (Checkbox)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1 text-slate-600">Format Template Cetak</label>
+                            <select id="printTemplateFormat" onchange="renderWristbands()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-medium outline-none focus:ring-1 focus:ring-red-500">
+                                <option value="FULL_BAND">Gelang Fisik Lengkap (8 Strip / Lembar A4)</option>
+                                <option value="BARCODE_ONLY">Label Barcode / QR Saja (Grid Stiker 24/A4 - Clean Support Spare)</option>
+                            </select>
+                        </div>
+                        <div id="rangeInputGroup" class="hidden sm:col-span-2 flex items-center gap-2">
+                            <div class="flex-1">
+                                <label class="block font-semibold mb-1 text-slate-600">Dari RJ No. (Awal)</label>
+                                <input type="number" id="printRangeStart" min="1" placeholder="Misal: 1" onchange="renderWristbands()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold outline-none">
+                            </div>
+                            <span class="mt-5 font-bold text-slate-400">s/d</span>
+                            <div class="flex-1">
+                                <label class="block font-semibold mb-1 text-slate-600">Sampai RJ No. (Akhir)</label>
+                                <input type="number" id="printRangeEnd" min="1" placeholder="Misal: 100" onchange="renderWristbands()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-mono font-bold outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preset Range Buttons -->
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <span class="text-slate-500 font-semibold">Shortcut Range Cepat:</span>
+                        <button onclick="applyPrintPreset(1, 50)" class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded-lg font-mono font-bold shadow-sm">RJ-001 s/d RJ-050</button>
+                        <button onclick="applyPrintPreset(51, 100)" class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded-lg font-mono font-bold shadow-sm">RJ-051 s/d RJ-100 (Spare)</button>
+                        <button onclick="applyPrintPreset(101, 150)" class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded-lg font-mono font-bold shadow-sm">RJ-101 s/d RJ-150 (Spare)</button>
+                        <button onclick="applyPrintPreset(151, 200)" class="px-2.5 py-1 bg-white hover:bg-red-50 text-red-700 border border-red-200 rounded-lg font-mono font-bold shadow-sm">RJ-151 s/d RJ-200 (Spare)</button>
+                    </div>
+                </div>
+
+                <div id="manualSelectionContainer" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-bold text-slate-700">Pilih Peserta Yang Akan Dicetak:</span>
+                        <div class="space-x-2">
+                            <button onclick="selectAllPrintCheckboxes(true)" class="text-red-700 font-semibold underline">Pilih Semua</button>
+                            <button onclick="selectAllPrintCheckboxes(false)" class="text-slate-500 font-semibold underline">Hapus Pilihan</button>
+                        </div>
+                    </div>
+                    <div id="manualCheckboxList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 max-h-48 overflow-y-auto bg-white p-3 border rounded-lg">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-300 p-6 rounded-2xl border border-slate-400 overflow-x-auto">
+                <div id="printContainer" class="mx-auto bg-white shadow-xl" style="width: 210mm; min-height: 297mm; padding-top: 5mm; padding-bottom: 5mm;">
+                    <!-- A4 Pages injected by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: IMPORT EXCEL -->
+        <section id="view-import" class="view-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-xl font-bold text-slate-800 mb-4"><i class="fa-solid fa-file-excel text-emerald-600 mr-2"></i> Import Data Excel Peserta</h2>
+                
+                <div class="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center hover:border-emerald-500 transition cursor-pointer bg-slate-50" onclick="document.getElementById('excelFileInput').click()">
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileSelect(event)">
+                    <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-2xl mb-3">
+                        <i class="fa-solid fa-upload"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-700 text-base">Pilih File Excel Pendaftaran (.xlsx)</h3>
+                    <p class="text-xs text-slate-400 mt-1">Sistem akan menyortir duplikat dan menyinkronkan Kode Pendaftaran secara persis.</p>
+                </div>
+
+                <div id="importPreviewContainer" class="hidden mt-6 space-y-4 border-t border-slate-200 pt-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs bg-amber-50 p-4 rounded-xl border border-amber-200">
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700">Kolom No. Peserta (RJ)</label>
+                            <select id="mapColRj" onchange="reprocessExcelPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 outline-none focus:ring-1 focus:ring-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700">Kolom Nama *</label>
+                            <select id="mapColName" onchange="reprocessExcelPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 outline-none focus:ring-1 focus:ring-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700">Kolom WA</label>
+                            <select id="mapColWa" onchange="reprocessExcelPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 outline-none focus:ring-1 focus:ring-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700">Kode Pendaftaran</label>
+                            <select id="mapColRegCode" onchange="reprocessExcelPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 outline-none focus:ring-1 focus:ring-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-slate-700">Status Pembayaran</label>
+                            <select id="mapColPayStatus" onchange="reprocessExcelPreview()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 outline-none focus:ring-1 focus:ring-emerald-500"></select>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-down-up-rotate text-emerald-600"></i>
+                            <label class="font-bold text-slate-700">Arah Urutan Baris Import Excel:</label>
+                        </div>
+                        <select id="importOrderSelect" onchange="reprocessExcelPreview()" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 font-medium outline-none focus:ring-1 focus:ring-emerald-500 text-xs">
+                            <option value="BOTTOM_TO_TOP" selected>Bawah ke Atas (Baris Terakhir Excel = RJ-001 / Awal)</option>
+                            <option value="TOP_TO_BOTTOM">Atas ke Bawah (Baris Pertama Excel = RJ-001 / Awal)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-4 font-bold text-sm flex-wrap">
+                        <span class="text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i> Data Valid: <span id="importValidNum">0</span></span>
+                        <span class="text-amber-600"><i class="fa-solid fa-clone mr-1"></i> Duplikat/Skip: <span id="importDupNum">0</span></span>
+                    </div>
+
+                    <!-- UNTRUNCATED SCROLLABLE TABLE PREVIEW FOR ALL ROWS -->
+                    <div class="max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-xs divide-y divide-slate-100">
+                            <thead class="bg-slate-50 text-slate-500 font-bold sticky top-0">
+                                <tr>
+                                    <th class="p-2.5">RJ (Preview)</th>
+                                    <th class="p-2.5">Nama</th>
+                                    <th class="p-2.5">WA</th>
+                                    <th class="p-2.5">Kode Pendaftaran (Excel)</th>
+                                    <th class="p-2.5">Status Pembayaran</th>
+                                    <th class="p-2.5">Status Import</th>
+                                </tr>
+                            </thead>
+                            <tbody id="importPreviewTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button onclick="cancelImport()" class="px-5 py-2 bg-slate-200 hover:bg-slate-300 rounded-xl font-semibold text-xs transition">Batal</button>
+                        <button onclick="executeImport()" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md transition">Simpan Data Import</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: HISTORY LOG -->
+        <section id="view-history" class="view-content space-y-6 hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-slate-800">Riwayat Check-In Log</h2>
+                    <button onclick="clearHistoryLog()" class="text-xs text-red-600 underline">Bersihkan Log</button>
+                </div>
+                <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold">
+                            <tr><th class="p-3">Waktu</th><th class="p-3">RJ</th><th class="p-3">Nama</th><th class="p-3">Status Log</th></tr>
+                        </thead>
+                        <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL: WALK-IN / OFFLINE REGISTRATION -->
+    <div id="walkInModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-3">
+                <div>
+                    <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-user-plus text-amber-600"></i> Pendaftaran Walk-In / Offline
+                    </h3>
+                    <p class="text-xs text-slate-500">Penanganan untuk peserta baru ketika gelang cetak fisik terbatas.</p>
+                </div>
+                <button onclick="closeWalkInModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form onsubmit="executeWalkInRegistration(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor Peserta Baru</label>
+                    <input type="text" id="walkInRjNo" readonly class="w-full bg-amber-50 border border-amber-300 font-mono font-black text-amber-700 px-3 py-2 text-base rounded-xl outline-none cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Lengkap Peserta *</label>
+                    <input type="text" id="walkInName" required placeholder="Contoh: Budi Gunawan" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor WhatsApp</label>
+                    <input type="text" id="walkInWa" placeholder="08xxxxxxxxxx" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+                        <i class="fa-solid fa-ticket text-amber-600 mr-1"></i> Metode Pemberian Gelang / Akses:
+                    </label>
+
+                    <div class="space-y-2 text-xs">
+                        <label class="flex items-start gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-amber-400">
+                            <input type="radio" name="walkInMode" value="PAIR_PHYSICAL" checked class="mt-0.5 text-amber-600 focus:ring-amber-500">
+                            <div>
+                                <span class="font-bold text-slate-800 block">1. Pair Gelang Fisik Cadangan / Spare QR</span>
+                                <span class="text-slate-500 text-[11px]">Gunakan gelang/stiker QR cadangan yang ada, lalu scan QR-nya untuk dipasangkan ke peserta ini.</span>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-amber-400">
+                            <input type="radio" name="walkInMode" value="E_BADGE" class="mt-0.5 text-amber-600 focus:ring-amber-500">
+                            <div>
+                                <span class="font-bold text-slate-800 block">2. Tampilkan E-Badge QR di Layar HP Peserta</span>
+                                <span class="text-slate-500 text-[11px]">Tampilkan QR digital di layar untuk difoto/disimpan di HP peserta sebagai tiket scan.</span>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-2 p-2.5 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-amber-400">
+                            <input type="radio" name="walkInMode" value="AUTO_CHECKIN" class="mt-0.5 text-amber-600 focus:ring-amber-500">
+                            <div>
+                                <span class="font-bold text-slate-800 block">3. Langsung Auto Check-In (Hadir Saat Ini)</span>
+                                <span class="text-slate-500 text-[11px]">Langsung catat peserta sebagai HADIR tanpa perlu pindaian gelang.</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeWalkInModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs transition shadow-md">Daftarkan Walk-In</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: PAIR PHYSICAL WRISTBAND -->
+    <div id="pairWristbandModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-lg text-slate-800">Pindai / Input Barcode Gelang Fisik</h3>
+                <p class="text-xs text-slate-500 mt-1">Arahkan scanner ke gelang fisik cadangan untuk dipasangkan dengan <span id="pairTargetParticipant" class="font-bold text-red-600 font-mono"></span>.</p>
+            </div>
+
+            <div class="space-y-2">
+                <input type="text" id="pairBarcodeInput" placeholder="Scan QR Gelang Cadangan..." 
+                    class="w-full bg-slate-50 border border-slate-300 text-center font-mono font-bold text-base px-3 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                <p class="text-[10px] text-slate-400">Tekan Enter atau klik Simpan setelah scan barcode.</p>
+            </div>
+
+            <div class="flex justify-center gap-2 pt-2">
+                <button onclick="closePairWristbandModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-xs">Batal</button>
+                <button onclick="confirmPairWristband()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs">Simpan Pasangan Gelang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DIGITAL E-BADGE QR -->
+    <div id="digitalQrModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+            <div class="bg-red-700 text-white p-3 rounded-xl">
+                <div class="text-[10px] uppercase font-bold text-amber-300">GEBYAR KEMERDEKAAN LEUNGSIR 2026</div>
+                <div id="digitalQrRj" class="text-2xl font-black font-mono mt-0.5">RJ-001</div>
+                <div id="digitalQrName" class="text-sm font-bold truncate">Nama Peserta</div>
+            </div>
+
+            <div class="bg-white p-3 border-2 border-slate-200 rounded-xl inline-block shadow-inner mx-auto">
+                <div id="digitalQrBox" class="w-48 h-48 flex items-center justify-center"></div>
+            </div>
+
+            <p class="text-xs text-slate-500">Foto / Screenshot QR ini dari HP peserta. Gunakan untuk scan saat check-in.</p>
+
+            <button onclick="closeDigitalQrModal()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs">Tutup Badge</button>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT PARTICIPANT -->
+    <div id="editParticipantModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 class="font-bold text-lg text-slate-800"><i class="fa-solid fa-pen-to-square text-amber-600 mr-2"></i>Edit Data Peserta</h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="executeEditParticipant(event)" class="space-y-4 text-left">
+                <input type="hidden" id="editParticipantId">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor Peserta (RJ)</label>
+                    <input type="text" id="editRjNo" readonly class="w-full bg-slate-100 border border-slate-300 font-mono font-bold text-red-600 px-3 py-2 text-sm rounded-xl outline-none cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Lengkap *</label>
+                    <input type="text" id="editName" required placeholder="Contoh: Susanti Anggraeni" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor WhatsApp</label>
+                    <input type="text" id="editWa" placeholder="08xxxxxxxxxx" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kode Pendaftaran</label>
+                    <input type="text" id="editRegCode" placeholder="REG-2026-001" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Pembayaran / Verifikasi</label>
+                    <select id="editPayStatus" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none">
+                        <option value="SETUJUI">LUNAS / SETUJUI</option>
+                        <option value="BELUM_BAYAR">BELUM BAYAR / MENUNGGU VERIFIKASI</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs transition shadow-md">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD PARTICIPANT MANUAL -->
+    <div id="addParticipantModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 class="font-bold text-lg text-slate-800"><i class="fa-solid fa-user-plus text-emerald-600 mr-2"></i>Tambah Peserta Manual</h3>
+                <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="executeAddParticipant(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor Peserta (Otomatis)</label>
+                    <input type="text" id="addRjNo" readonly class="w-full bg-slate-100 border border-slate-300 font-mono font-bold text-red-600 px-3 py-2 text-sm rounded-xl outline-none cursor-not-allowed">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Lengkap *</label>
+                    <input type="text" id="addName" required placeholder="Contoh: Susanti Anggraeni" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nomor WhatsApp</label>
+                    <input type="text" id="addWa" placeholder="08xxxxxxxxxx" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Kode Pendaftaran</label>
+                    <input type="text" id="addRegCode" placeholder="REG-2026-001" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Status Pembayaran</label>
+                    <select id="addPayStatus" class="w-full border border-slate-300 px-3 py-2 text-xs rounded-xl outline-none">
+                        <option value="SETUJUI">LUNAS / SETUJUI</option>
+                        <option value="BELUM_BAYAR">BELUM BAYAR / MENUNGGU</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs transition">Batal</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition shadow-md">Simpan Peserta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CLEAR ALL DATA CONFIRMATION -->
+    <div id="clearDataModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+            <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500 mb-3"></i>
+            <h3 class="font-bold text-lg mb-1">Hapus Seluruh Data Peserta?</h3>
+            <p class="text-xs text-slate-500 mb-5">Seluruh data peserta dan log riwayat akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeClearDataModal()" class="px-5 py-2 bg-slate-100 rounded-xl font-semibold text-xs">Batal</button>
+                <button onclick="executeClearAllData()" class="px-5 py-2 bg-red-600 text-white rounded-xl font-bold text-xs">Ya, Hapus Semua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION UI -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 hidden">
+        <i id="toastIcon" class="fa-solid fa-info-circle text-blue-400"></i>
+        <span id="toastMessage" class="text-xs font-medium">Notifikasi</span>
+    </div>
+
+    <script>
+        // GLOBAL STATE STORE
+        let participants = [];
+        let scanHistory = [];
+        let html5QrcodeScanner = null;
+        let lastScannedCode = '';
+        let lastScanTime = 0;
+        let activePairingParticipantId = null;
+        let rawExcelJson = null;
+        let pendingImportData = null;
+        let audioCtx = null;
+        let isProcessingScan = false;
+
+        // GLOBAL UNHANDLED PROMISE GUARD
+        window.addEventListener('unhandledrejection', function(event) {
+            console.warn('Handled async background promise event:', event.reason);
+            event.preventDefault();
+        });
+
+        // AUDIO CHIME GENERATOR (Web Audio API)
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(e => console.warn(e));
+            }
+        }
+
+        function playAudio(type) {
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, now); // D5
+                    osc.frequency.setValueAtTime(880, now + 0.1); // A5
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'warning') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    osc.frequency.setValueAtTime(440, now + 0.15);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now); // A3
+                    osc.frequency.setValueAtTime(164.81, now + 0.12); // E3
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+            } catch(e) {
+                console.warn('Audio play error:', e);
+            }
+        }
+
+        // STORAGE PERSISTENCE ENGINE
+        function saveToStorage() {
+            try {
+                localStorage.setItem('leungsir_2026_participants', JSON.stringify(participants));
+                localStorage.setItem('leungsir_2026_history', JSON.stringify(scanHistory));
+            } catch(e) {
+                console.error("Storage save failed:", e);
+            }
+        }
+
+        function loadFromStorage() {
+            try {
+                const pData = localStorage.getItem('leungsir_2026_participants');
+                const hData = localStorage.getItem('leungsir_2026_history');
+                
+                if (pData) participants = JSON.parse(pData);
+                else participants = [];
+
+                if (hData) scanHistory = JSON.parse(hData);
+                else scanHistory = [];
+            } catch(e) {
+                console.error("Storage load error:", e);
+                participants = [];
+                scanHistory = [];
+            }
+        }
+
+        /* FEATURE: BACKUP & RESTORE DATA JSON */
+        function backupToJson() {
+            if (!participants.length) {
+                showToast("Data peserta masih kosong.", "error");
+                return;
+            }
+            const dataToBackup = {
+                version: "2026.1",
+                timestamp: new Date().toISOString(),
+                participants: participants,
+                scanHistory: scanHistory
+            };
+            const jsonString = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToBackup, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", jsonString);
+            downloadAnchor.setAttribute("download", `Backup_Leungsir2026_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("Backup JSON berhasil diunduh!", "success");
+        }
+
+        function triggerRestoreInput() {
+            document.getElementById('jsonFileInput').click();
+        }
+
+        function restoreFromJson(evt) {
+            const file = evt.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && Array.isArray(imported.participants)) {
+                        participants = imported.participants;
+                        if (Array.isArray(imported.scanHistory)) {
+                            scanHistory = imported.scanHistory;
+                        }
+                        saveToStorage();
+                        renderDashboard();
+                        renderParticipantTable();
+                        renderHistoryTable();
+                        showToast(`Restorasi berhasil! ${participants.length} data peserta dimuat.`, "success");
+                    } else {
+                        showToast("Format file JSON tidak valid.", "error");
+                    }
+                } catch(err) {
+                    showToast("Gagal membaca file JSON.", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /* FEATURE: EXPORT TERSEGMENTASI (ALL / HADIR / BELUM HADIR) */
+        function toggleExportMenu() {
+            const menu = document.getElementById('exportMenuDropdown');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        window.addEventListener('click', function(e) {
+            const dropdown = document.getElementById('exportMenuDropdown');
+            if (dropdown && !e.target.closest('#exportMenuDropdown') && !e.target.closest('button[onclick="toggleExportMenu()"]')) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        function exportParticipantsExcel(segment = 'ALL') {
+            const dropdown = document.getElementById('exportMenuDropdown');
+            if (dropdown) dropdown.classList.add('hidden');
+
+            let filtered = [...participants];
+            let filename = "Data_Semua_Peserta_Leungsir_2026.xlsx";
+
+            if (segment === 'HADIR') {
+                filtered = participants.filter(p => p.attendanceStatus === 'HADIR');
+                filename = "Data_Peserta_HADIR_Leungsir_2026.xlsx";
+            } else if (segment === 'BELUM_HADIR') {
+                filtered = participants.filter(p => p.attendanceStatus !== 'HADIR');
+                filename = "Data_Peserta_BELUM_HADIR_Leungsir_2026.xlsx";
+            }
+
+            if (!filtered.length) {
+                showToast(`Tidak ada data peserta (${segment}) untuk diexport.`, "error");
+                return;
+            }
+
+            const exportData = filtered.map(p => ({
+                "Nomor Peserta": p.rjNo,
+                "Nama Lengkap": p.name,
+                "No WhatsApp": p.wa || '-',
+                "Kode Pendaftaran": p.regCode || '-',
+                "Status Pembayaran": p.payStatus || 'SETUJUI',
+                "Status Kehadiran": p.attendanceStatus,
+                "Waktu Check-In": p.checkInTime || '-',
+                "Kode Barcode QR": p.barcode
+            }));
+            
+            if (typeof XLSX !== 'undefined') {
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Data Peserta");
+                XLSX.writeFile(wb, filename);
+                showToast(`Data (${segment}) berhasil diexport ke Excel!`, "success");
+            } else {
+                showToast("Library Excel belum dimuat.", "error");
+            }
+        }
+
+        function getNextRjNumber() {
+            let maxNum = 0;
+            participants.forEach(p => {
+                if (p.rjNo && p.rjNo.startsWith('RJ-')) {
+                    const num = parseInt(p.rjNo.replace('RJ-', ''), 10);
+                    if (!isNaN(num) && num > maxNum) {
+                        maxNum = num;
+                    }
+                }
+            });
+            return maxNum + 1;
+        }
+
+        function isPaymentApproved(payStatus) {
+            if (!payStatus) return true;
+            const s = String(payStatus).toUpperCase().trim();
+            const unverifiedKeywords = ['BELUM', 'MENUNGGU', 'PENDING', 'UNVERIFIED', 'GAGAL', 'BATAL', 'REJECT', 'TOLAK', 'DRAFT'];
+            for (let i = 0; i < unverifiedKeywords.length; i++) {
+                if (s.includes(unverifiedKeywords[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.view-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-tab').forEach(el => {
+                el.classList.remove('bg-red-600', 'text-white');
+                el.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+            });
+
+            const targetView = document.getElementById('view-' + tabName);
+            if (targetView) targetView.classList.remove('hidden');
+
+            const targetTab = document.getElementById('tab-' + tabName);
+            if (targetTab) {
+                targetTab.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800');
+                targetTab.classList.add('bg-red-600', 'text-white');
+            }
+
+            if (tabName === 'scanner') {
+                startCameraScanner();
+            } else {
+                stopScanner();
+            }
+
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'participants') renderParticipantTable();
+            if (tabName === 'wristbands') renderWristbands();
+            if (tabName === 'history') renderHistoryTable();
+        }
+
+        function renderDashboard() {
+            const total = participants.length;
+            const hadir = participants.filter(p => p.attendanceStatus === 'HADIR').length;
+            const belumHadir = total - hadir;
+            const percent = total > 0 ? Math.round((hadir / total) * 100) : 0;
+
+            document.getElementById('statTotal').innerText = total;
+            document.getElementById('statHadir').innerText = hadir;
+            document.getElementById('statBelumHadir').innerText = belumHadir;
+            document.getElementById('statPercent').innerText = `${percent}%`;
+
+            const pBar = document.getElementById('progressBar');
+            if (pBar) pBar.style.width = `${percent}%`;
+
+            const recentContainer = document.getElementById('recentScanList');
+            if (recentContainer) {
+                const attended = participants
+                    .filter(p => p.attendanceStatus === 'HADIR')
+                    .sort((a, b) => (b.checkInTime || '').localeCompare(a.checkInTime || ''))
+                    .slice(0, 10);
+
+                if (attended.length === 0) {
+                    recentContainer.innerHTML = `
+                        <div class="text-center py-8 text-slate-400 text-xs">
+                            <i class="fa-solid fa-qrcode text-2xl mb-2 text-slate-300"></i>
+                            <p>Belum ada aktivitas check-in.</p>
+                        </div>
+                    `;
+                } else {
+                    recentContainer.innerHTML = attended.map(p => `
+                        <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+                                    <i class="fa-solid fa-user-check"></i>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs">${p.name}</div>
+                                    <div class="text-[10px] text-slate-400 font-mono">${p.rjNo} • Reg: ${p.regCode || '-'}</div>
+                                </div>
+                            </div>
+                            <span class="font-mono text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                                ${p.checkInTime} WIB
+                            </span>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function startCameraScanner() {
+            if (html5QrcodeScanner) {
+                try {
+                    if (html5QrcodeScanner.getState() === 2) return;
+                } catch(e) { console.warn(e); }
+            }
+
+            const readerContainer = document.getElementById('reader');
+            if (!readerContainer) return;
+
+            try {
+                if (typeof Html5Qrcode !== 'undefined') {
+                    html5QrcodeScanner = new Html5Qrcode("reader");
+                    const config = { 
+                        fps: 15, 
+                        qrbox: { width: 250, height: 250 },
+                        aspectRatio: 1.0
+                    };
+
+                    html5QrcodeScanner.start(
+                        { facingMode: "environment" },
+                        config,
+                        (decodedText) => processBarcodeScan(decodedText),
+                        () => {}
+                    ).then(() => {
+                        showToast("Kamera Scanner Otomatis Aktif!", "success");
+                    }).catch(err => {
+                        console.warn("Camera start warning:", err);
+                        readerContainer.innerHTML = `
+                            <div class="text-center p-6 text-slate-300 space-y-3">
+                                <div class="w-12 h-12 rounded-full bg-red-900/50 text-red-400 flex items-center justify-center mx-auto text-xl">
+                                    <i class="fa-solid fa-video-slash"></i>
+                                </div>
+                                <div class="text-xs">
+                                    <p class="font-bold text-white">Kamera Tidak Dapat Dihubungkan</p>
+                                    <p class="text-slate-400 mt-1">Pastikan izin kamera diberikan di browser Anda. Scanner USB / Laser tetap aktif 100%.</p>
+                                </div>
+                                <button onclick="startCameraScanner()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition">
+                                    <i class="fa-solid fa-rotate-right mr-1"></i> Coba Hubungkan Ulang Kamera
+                                </button>
+                            </div>
+                        `;
+                    });
+                }
+            } catch (e) {
+                console.warn("Scanner initialization caught exception:", e);
+            }
+        }
+
+        function stopScanner() {
+            if (html5QrcodeScanner) {
+                try {
+                    const state = html5QrcodeScanner.getState();
+                    if (state === 2) {
+                        html5QrcodeScanner.stop().catch(e => console.warn(e));
+                    }
+                } catch(e) {
+                    console.warn("Stop scanner error:", e);
+                }
+                html5QrcodeScanner = null;
+            }
+        }
+
+        function processBarcodeScan(code) {
+            if (isProcessingScan) return;
+            code = String(code).trim().toUpperCase();
+            if (!code) return;
+            
+            const now = Date.now();
+            if (code === lastScannedCode && (now - lastScanTime) < 2500) return;
+            
+            isProcessingScan = true;
+            lastScannedCode = code; 
+            lastScanTime = now;
+
+            setTimeout(() => {
+                isProcessingScan = false;
+            }, 250);
+
+            const p = participants.find(item => 
+                (item.barcode && item.barcode.toUpperCase() === code) || 
+                (item.rjNo && item.rjNo.toUpperCase() === code) ||
+                (item.regCode && item.regCode.toUpperCase() === code)
+            );
+
+            const card = document.getElementById('scanResultCard');
+            const timeStr = new Date().toLocaleTimeString('id-ID', { hour12: false });
+
+            if (!p) {
+                playAudio('error');
+                logHistory(code, '-', 'Tidak Dikenal', 'GAGAL');
+                if (card) {
+                    card.className = "flex-1 min-h-[300px] bg-red-600 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg border border-red-500";
+                    card.innerHTML = `
+                        <i class="fa-solid fa-xmark text-6xl mb-2 animate-bounce"></i>
+                        <h4 class="text-2xl font-black">BARCODE TIDAK DITEMUKAN</h4>
+                        <p class="mt-2 font-mono bg-black/20 px-3 py-1 rounded-lg text-sm">${code}</p>
+                    `;
+                }
+            } else if (!isPaymentApproved(p.payStatus)) {
+                playAudio('warning');
+                logHistory(code, p.rjNo, p.name, 'BELUM VERIFIKASI');
+                if (card) {
+                    card.className = "flex-1 min-h-[300px] bg-amber-600 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg border border-amber-500";
+                    card.innerHTML = `
+                        <i class="fa-solid fa-triangle-exclamation text-5xl mb-2 animate-bounce"></i>
+                        <h4 class="text-xl font-black uppercase">PEMBAYARAN BELUM TERVERIFIKASI</h4>
+                        <div class="text-3xl font-mono font-bold mt-1">${p.rjNo}</div>
+                        <div class="text-lg font-bold">${p.name}</div>
+                        <div class="text-xs font-mono text-amber-200 mt-0.5">Kode Reg: ${p.regCode || '-'}</div>
+                        <div class="text-xs bg-black/30 px-3 py-1 rounded-lg mt-2 font-semibold">Status: ${p.payStatus}</div>
+                        <button onclick="forceCheckIn('${p.id}')" class="mt-4 px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold border border-amber-400 shadow-md">
+                            <i class="fa-solid fa-user-check mr-1 text-emerald-400"></i> Paksa Check-In (Admin)
+                        </button>
+                    `;
+                }
+            } else if (p.attendanceStatus === 'HADIR') {
+                playAudio('warning');
+                logHistory(code, p.rjNo, p.name, 'DUPLIKAT');
+                if (card) {
+                    card.className = "flex-1 min-h-[300px] bg-amber-500 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg border border-amber-400";
+                    card.innerHTML = `
+                        <i class="fa-solid fa-triangle-exclamation text-5xl mb-2"></i>
+                        <h4 class="text-2xl font-black">SUDAH HADIR</h4>
+                        <div class="text-3xl font-mono font-bold mt-2">${p.rjNo}</div>
+                        <div class="text-xl font-bold">${p.name}</div>
+                        <div class="text-xs font-mono text-amber-100 mt-1">Reg: ${p.regCode || '-'}</div>
+                        <div class="text-sm bg-black/20 px-3 py-1 mt-2 rounded-full">Check-in: ${p.checkInTime} WIB</div>
+                    `;
+                }
+            } else {
+                playAudio('success');
+                p.attendanceStatus = 'HADIR';
+                p.checkInTime = timeStr;
+                saveToStorage();
+                logHistory(code, p.rjNo, p.name, 'BERHASIL');
+                renderDashboard();
+                
+                if (card) {
+                    card.className = "flex-1 min-h-[300px] bg-emerald-600 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg border border-emerald-400";
+                    card.innerHTML = `
+                        <i class="fa-solid fa-check text-6xl mb-2 animate-pulse"></i>
+                        <h4 class="text-2xl font-black">CHECK-IN BERHASIL</h4>
+                        <div class="text-4xl font-mono font-black mt-2">${p.rjNo}</div>
+                        <div class="text-2xl font-bold">${p.name}</div>
+                        <div class="text-xs font-mono text-emerald-200 mt-1">Reg: ${p.regCode || '-'}</div>
+                        <div class="text-sm bg-black/20 px-3 py-1 mt-2 rounded-full font-bold">${timeStr} WIB</div>
+                    `;
+                }
+            }
+
+            const usbInput = document.getElementById('usbScannerInput');
+            if (usbInput) { usbInput.value = ''; }
+
+            setTimeout(() => {
+                if (lastScannedCode === code && card) {
+                    card.className = "flex-1 min-h-[300px] bg-slate-800 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg border border-slate-700";
+                    card.innerHTML = `
+                        <div class="w-16 h-16 rounded-full bg-slate-700 text-slate-400 flex items-center justify-center text-3xl mb-4">
+                            <i class="fa-solid fa-qrcode"></i>
+                        </div>
+                        <h4 class="text-xl font-bold">KAMERA AKTIF & SIAP SCAN</h4>
+                        <p class="text-sm text-slate-400 mt-2">Arahkan barcode/QR gelang ke kamera. Sistem mencatat otomatis tanpa klik apapun.</p>
+                    `;
+                }
+            }, 2500);
+        }
+
+        function forceCheckIn(id) {
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+            const timeStr = new Date().toLocaleTimeString('id-ID', { hour12: false });
+            p.attendanceStatus = 'HADIR';
+            p.checkInTime = timeStr;
+            saveToStorage();
+            logHistory(p.barcode, p.rjNo, p.name, 'BERHASIL (PAKSA)');
+            renderDashboard();
+            showToast(`Check-In paksa berhasil untuk ${p.name}`, 'success');
+            playAudio('success');
+            
+            const card = document.getElementById('scanResultCard');
+            if (card) {
+                card.className = "flex-1 min-h-[300px] bg-emerald-600 text-white rounded-2xl p-6 flex flex-col justify-center items-center text-center transition shadow-lg";
+                card.innerHTML = `<i class="fa-solid fa-check text-6xl mb-2 animate-pulse"></i><h4 class="text-2xl font-black">CHECK-IN BERHASIL</h4><div class="text-4xl font-mono font-black mt-2">${p.rjNo}</div><div class="text-2xl font-bold">${p.name}</div><div class="text-sm bg-black/20 px-3 py-1 mt-2 rounded-full">${timeStr} WIB</div>`;
+            }
+        }
+
+        function logHistory(code, rj, name, status) {
+            scanHistory.unshift({
+                time: new Date().toLocaleTimeString('id-ID', { hour12: false }),
+                code, rj, name, status
+            });
+            if (scanHistory.length > 100) scanHistory.pop();
+            saveToStorage();
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = scanHistory.length ? scanHistory.map(h => `
+                <tr class="border-b border-slate-100">
+                    <td class="p-3 font-mono text-slate-500">${h.time}</td>
+                    <td class="p-3 font-mono font-bold text-red-600">${h.rj}</td>
+                    <td class="p-3 font-bold text-slate-800">${h.name}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${h.status.includes('BERHASIL')?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-800'}">${h.status}</span></td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada riwayat scan.</td></tr>`;
+        }
+
+        function clearHistoryLog() {
+            scanHistory = [];
+            saveToStorage();
+            renderHistoryTable();
+            showToast("Log riwayat berhasil dibersihkan.", "success");
+        }
+
+        function renderParticipantTable() {
+            const tbody = document.getElementById('participantTableBody');
+            if (!tbody) return;
+
+            const q = (document.getElementById('searchQuery')?.value || '').toLowerCase();
+            const filterAtt = document.getElementById('filterAttendance')?.value || 'ALL';
+            const filterPay = document.getElementById('filterPayment')?.value || 'ALL';
+
+            const filtered = participants.filter(p => {
+                const matchQ = (p.name || '').toLowerCase().includes(q) ||
+                               (p.rjNo || '').toLowerCase().includes(q) ||
+                               (p.regCode || '').toLowerCase().includes(q) ||
+                               (p.wa || '').toLowerCase().includes(q);
+
+                const matchAtt = filterAtt === 'ALL' || p.attendanceStatus === filterAtt;
+                
+                let matchPay = true;
+                if (filterPay === 'VERIFIED') matchPay = isPaymentApproved(p.payStatus);
+                else if (filterPay === 'UNVERIFIED') matchPay = !isPaymentApproved(p.payStatus);
+
+                return matchQ && matchAtt && matchPay;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-400">Tidak ada data peserta yang cocok.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => {
+                const isApproved = isPaymentApproved(p.payStatus);
+                const payBadge = isApproved 
+                    ? `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md font-bold text-[10px] whitespace-nowrap inline-block">LUNAS / SETUJUI</span>`
+                    : `<span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-md font-bold text-[10px] whitespace-nowrap inline-block">${p.payStatus || 'BELUM VERIFIKASI'}</span>`;
+
+                const attBadge = p.attendanceStatus === 'HADIR'
+                    ? `<span class="bg-emerald-600 text-white px-2.5 py-1 rounded-full font-bold text-[10px] whitespace-nowrap inline-block">HADIR</span>`
+                    : `<span class="bg-slate-200 text-slate-600 px-2.5 py-1 rounded-full font-bold text-[10px] whitespace-nowrap inline-block">BELUM HADIR</span>`;
+
+                return `
+                    <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3.5 font-mono font-black text-red-600 text-sm whitespace-nowrap align-middle">${p.rjNo}</td>
+                        <td class="px-4 py-3.5 font-bold text-slate-800 whitespace-nowrap align-middle">${p.name}</td>
+                        <td class="px-4 py-3.5 font-mono text-slate-600 whitespace-nowrap align-middle">${p.wa || '-'}</td>
+                        <td class="px-4 py-3.5 font-mono font-semibold text-indigo-600 whitespace-nowrap align-middle">${p.regCode || '-'}</td>
+                        <td class="px-4 py-3.5 whitespace-nowrap align-middle">${payBadge}</td>
+                        <td class="px-4 py-3.5 font-mono text-xs text-slate-500 whitespace-nowrap align-middle">${p.barcode || '-'}</td>
+                        <td class="px-4 py-3.5 whitespace-nowrap align-middle">${attBadge}</td>
+                        <td class="px-4 py-3.5 font-mono text-xs text-slate-600 whitespace-nowrap align-middle">${p.checkInTime || '-'}</td>
+                        <td class="px-4 py-3.5 text-center whitespace-nowrap align-middle">
+                            <div class="inline-flex items-center justify-center gap-1.5">
+                                <button onclick="openEditModal('${p.id}')" title="Edit Data Peserta" class="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center transition shadow-sm">
+                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                </button>
+                                <button onclick="printSingleWristband('${p.id}')" title="Cetak Gelang Single" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-black text-white flex items-center justify-center transition shadow-sm">
+                                    <i class="fa-solid fa-print text-xs"></i>
+                                </button>
+                                <button onclick="deleteParticipant('${p.id}')" title="Hapus Peserta" class="w-8 h-8 rounded-lg bg-red-100 hover:bg-red-200 text-red-600 flex items-center justify-center transition shadow-sm">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function handlePrintFilterModeChange() {
+            const mode = document.getElementById('printFilterMode').value;
+            const rangeGroup = document.getElementById('rangeInputGroup');
+            const manualContainer = document.getElementById('manualSelectionContainer');
+
+            if (mode === 'RANGE') {
+                rangeGroup.classList.remove('hidden');
+                manualContainer.classList.add('hidden');
+            } else if (mode === 'MANUAL') {
+                rangeGroup.classList.add('hidden');
+                manualContainer.classList.remove('hidden');
+                renderManualSelectionCheckboxes();
+            } else {
+                rangeGroup.classList.add('hidden');
+                manualContainer.classList.add('hidden');
+            }
+            renderWristbands();
+        }
+
+        function applyPrintPreset(start, end) {
+            document.getElementById('printFilterMode').value = 'RANGE';
+            handlePrintFilterModeChange();
+            document.getElementById('printRangeStart').value = start;
+            document.getElementById('printRangeEnd').value = end;
+            renderWristbands();
+        }
+
+        function renderManualSelectionCheckboxes() {
+            const container = document.getElementById('manualCheckboxList');
+            if (!container) return;
+
+            container.innerHTML = participants.map(p => `
+                <label class="flex items-center gap-1.5 p-1 hover:bg-slate-100 rounded cursor-pointer font-mono text-[11px]">
+                    <input type="checkbox" class="print-manual-cb" value="${p.id}" checked onchange="renderWristbands()">
+                    <span class="font-bold text-red-700">${p.rjNo}</span>
+                </label>
+            `).join('');
+        }
+
+        function selectAllPrintCheckboxes(selectVal) {
+            document.querySelectorAll('.print-manual-cb').forEach(cb => cb.checked = selectVal);
+            renderWristbands();
+        }
+
+        function getFilteredParticipantsForPrint() {
+            const mode = document.getElementById('printFilterMode')?.value || 'ALL';
+            let list = [];
+
+            if (mode === 'RANGE') {
+                const startNum = parseInt(document.getElementById('printRangeStart')?.value || '1', 10);
+                const endNum = parseInt(document.getElementById('printRangeEnd')?.value || '50', 10);
+
+                const dbMap = {};
+                participants.forEach(p => {
+                    const num = parseInt(p.rjNo.replace('RJ-', ''), 10);
+                    if (!isNaN(num)) dbMap[num] = p;
+                });
+
+                for (let num = startNum; num <= endNum; num++) {
+                    const formattedRj = `RJ-${String(num).padStart(3, '0')}`;
+                    if (dbMap[num]) {
+                        list.push(dbMap[num]);
+                    } else {
+                        list.push({
+                            id: `spare-${formattedRj}`,
+                            rjNo: formattedRj,
+                            name: 'GELANG CADANGAN / SPARE',
+                            wa: '-',
+                            regCode: formattedRj,
+                            barcode: formattedRj,
+                            isSpare: true
+                        });
+                    }
+                }
+            } else if (mode === 'MANUAL') {
+                const checkedIds = Array.from(document.querySelectorAll('.print-manual-cb:checked')).map(cb => cb.value);
+                list = participants.filter(p => checkedIds.includes(p.id));
+            } else {
+                list = [...participants];
+            }
+
+            return list;
+        }
+
+        function renderWristbands() {
+            const container = document.getElementById('printContainer');
+            if (!container) return;
+
+            const templateFormat = document.getElementById('printTemplateFormat')?.value || 'FULL_BAND';
+            const listToPrint = getFilteredParticipantsForPrint();
+
+            if (listToPrint.length === 0) {
+                container.innerHTML = `<div class="p-12 text-center text-slate-400 text-sm font-semibold">Tidak ada data peserta/barcode yang sesuai patokan/range untuk dicetak.</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+
+            if (templateFormat === 'BARCODE_ONLY') {
+                const pageSize = 24;
+                for (let i = 0; i < listToPrint.length; i += pageSize) {
+                    const chunk = listToPrint.slice(i, i + pageSize);
+                    const pageEl = document.createElement('div');
+                    pageEl.className = "a4-page p-4 bg-white border border-slate-200 shadow-sm mb-6";
+                    pageEl.style.minHeight = "287mm";
+
+                    const gridEl = document.createElement('div');
+                    gridEl.className = "grid grid-cols-4 gap-2.5";
+
+                    chunk.forEach(p => {
+                        const card = document.createElement('div');
+                        card.className = "bg-white border border-slate-300 rounded-lg p-2 flex flex-col items-center justify-center text-center shadow-none";
+                        card.style.minHeight = "36mm";
+
+                        const regCodeText = (p.regCode && p.regCode !== p.rjNo) 
+                            ? `<div class="text-[9px] text-slate-500 font-mono font-medium leading-none mt-0.5">${p.regCode}</div>` 
+                            : '';
+
+                        card.innerHTML = `
+                            <div id="qrcode-${p.id}" class="w-[75px] h-[75px] flex items-center justify-center bg-white mb-1"></div>
+                            <div class="font-mono font-bold text-xs text-slate-900 leading-none">${p.rjNo}</div>
+                            ${regCodeText}
+                        `;
+                        gridEl.appendChild(card);
+                    });
+
+                    pageEl.appendChild(gridEl);
+                    container.appendChild(pageEl);
+
+                    chunk.forEach(p => {
+                        const qrBox = document.getElementById(`qrcode-${p.id}`);
+                        if (qrBox && typeof QRCode !== 'undefined') {
+                            qrBox.innerHTML = '';
+                            new QRCode(qrBox, {
+                                text: p.barcode || p.regCode || p.rjNo,
+                                width: 75,
+                                height: 75,
+                                correctLevel: QRCode.CorrectLevel.H
+                            });
+                        }
+                    });
+                }
+            } else {
+                const pageSize = 8;
+                for (let i = 0; i < listToPrint.length; i += pageSize) {
+                    const chunk = listToPrint.slice(i, i + pageSize);
+                    const pageEl = document.createElement('div');
+                    pageEl.className = "a4-page p-4 bg-white border border-slate-200 shadow-sm space-y-3 mb-6";
+                    pageEl.style.minHeight = "287mm";
+
+                    chunk.forEach(p => {
+                        const strip = document.createElement('div');
+                        strip.className = "gelang-strip w-full bg-slate-900 text-white rounded-xl overflow-hidden border border-slate-800 shadow-md flex items-center justify-between relative";
+                        strip.style.height = "32mm";
+
+                        strip.innerHTML = `
+                            <div class="bg-black px-3 py-2 flex flex-col justify-between items-center text-center h-full border-r border-red-700 w-[60px]">
+                                <div class="writing-mode-vertical text-red-500 font-extrabold text-xs tracking-wider uppercase font-mono">${p.rjNo}</div>
+                                <div class="text-[8px] text-amber-400 font-bold uppercase leading-tight">DIRGAHAYU<br>RI</div>
+                            </div>
+                            <div class="bg-gradient-to-r from-red-900 via-red-800 to-red-950 flex-1 h-full p-2 flex flex-col justify-center items-center text-center relative overflow-hidden">
+                                <div class="text-[9px] text-slate-200 font-semibold uppercase tracking-wider">NO. PESERTA</div>
+                                <div class="text-xl font-black font-mono text-white tracking-widest bg-black/40 px-3 py-0.5 rounded-lg border border-red-500/50 shadow">${p.rjNo}</div>
+                                <div class="text-[8px] text-amber-300 font-medium mt-1 uppercase">*HARAP DIPAKAI SELAMA ACARA & UNDIAN DOORPRIZE*</div>
+                            </div>
+                            <div class="bg-white p-1 h-full flex flex-col items-center justify-center border-x-2 border-red-600 min-w-[85px]">
+                                <div id="qrcode-${p.id}" class="w-[70px] h-[70px] flex items-center justify-center"></div>
+                            </div>
+                            <div class="bg-black px-3 py-2 flex flex-col justify-center items-center text-center h-full w-[130px] border-l border-red-800">
+                                <div class="text-[8px] font-bold text-amber-400 uppercase tracking-wider">RAWA ZELOT</div>
+                                <div class="text-xs font-black text-white leading-tight mt-0.5">LEUNGSIR FUN WALK</div>
+                                <div class="text-[8px] font-bold text-red-400">HUT RI KE-81</div>
+                                <div class="text-[8px] text-slate-400 font-mono mt-0.5">30 AGUSTUS 2026</div>
+                            </div>
+                        `;
+                        pageEl.appendChild(strip);
+                    });
+                    container.appendChild(pageEl);
+
+                    chunk.forEach(p => {
+                        const qrBox = document.getElementById(`qrcode-${p.id}`);
+                        if (qrBox && typeof QRCode !== 'undefined') {
+                            qrBox.innerHTML = '';
+                            new QRCode(qrBox, {
+                                text: p.barcode || p.regCode || p.rjNo,
+                                width: 70,
+                                height: 70,
+                                correctLevel: QRCode.CorrectLevel.H
+                            });
+                        }
+                    });
+                }
+            }
+        }
+
+        function printSingleWristband(id) {
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+            
+            document.getElementById('printFilterMode').value = 'MANUAL';
+            handlePrintFilterModeChange();
+            
+            document.querySelectorAll('.print-manual-cb').forEach(cb => {
+                cb.checked = (cb.value === id);
+            });
+            
+            switchTab('wristbands');
+            showToast(`Menyiapkan gelang ${p.rjNo}...`, 'info');
+        }
+
+        function downloadGelangPDF() {
+            const element = document.getElementById('printContainer');
+            if (!element) return;
+            showToast("Menyiapkan file PDF Gelang...", "info");
+            
+            const opt = {
+                margin:       0,
+                filename:     'Gelang_Peserta_Leungsir_2026.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set(opt).from(element).save().then(() => {
+                    showToast("PDF Gelang Berhasil Didownload!", "success");
+                }).catch(err => {
+                    console.error(err);
+                    showToast("Gagal mendownload PDF.", "error");
+                });
+            } else {
+                window.print();
+            }
+        }
+
+        function handleFileSelect(evt) {
+            const file = evt.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    rawExcelJson = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (!rawExcelJson || rawExcelJson.length === 0) {
+                        showToast("File Excel kosong atau format tidak sesuai.", "error");
+                        return;
+                    }
+
+                    setupColMap(rawExcelJson[0]);
+                    reprocessExcelPreview();
+                } catch(err) {
+                    console.error("Excel read error:", err);
+                    showToast("Gagal membaca file Excel.", "error");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function setupColMap(row) {
+            const keys = Object.keys(row);
+            const opts = keys.map(k=>`<option value="${k}">${k}</option>`).join('');
+            const noneOptRj = `<option value="">- Buat Otomatis (RJ-xxx) -</option>`;
+            const noneOpt = `<option value="">- Tidak Ada -</option>`;
+
+            const mapRj = document.getElementById('mapColRj');
+            const mapName = document.getElementById('mapColName');
+            const mapWa = document.getElementById('mapColWa');
+            const mapRegCode = document.getElementById('mapColRegCode');
+            const mapPayStatus = document.getElementById('mapColPayStatus');
+
+            if (mapRj) mapRj.innerHTML = noneOptRj + opts;
+            if (mapName) mapName.innerHTML = opts;
+            if (mapWa) mapWa.innerHTML = noneOpt + opts;
+            if (mapRegCode) mapRegCode.innerHTML = noneOpt + opts;
+            if (mapPayStatus) mapPayStatus.innerHTML = noneOpt + opts;
+            
+            const aR = keys.find(k=>/no\s*peserta|nomor\s*peserta|no\.\s*peserta|\brj\b/i.test(k));
+            const aN = keys.find(k=>/nama\s*lengkap|nama\s*peserta|nama|name/i.test(k));
+            const aW = keys.find(k=>/whatsapp|wa|hp|telepon|phone|mobile/i.test(k));
+            const aC = keys.find(k=>/kode\s*pendaftaran|kode\s*reg|no\s*pendaftaran|no\s*reg|id\s*pendaftaran|kode|reg|pendaftaran|registration/i.test(k));
+            const aS = keys.find(k=>/status\s*pembayaran|status\s*bayar|status\s*verifikasi|pembayaran|status|verifikasi/i.test(k));
+
+            if(aR && mapRj) mapRj.value = aR;
+            if(aN && mapName) mapName.value = aN;
+            if(aW && mapWa) mapWa.value = aW;
+            if(aC && mapRegCode) mapRegCode.value = aC;
+            if(aS && mapPayStatus) mapPayStatus.value = aS;
+        }
+
+        function cleanPhoneNumber(val) {
+            if (!val) return '';
+            let str = String(val).trim().replace(/[^0-9]/g, '');
+            if (str.startsWith('62')) str = '0' + str.substring(2);
+            else if (str.length > 0 && !str.startsWith('0')) str = '0' + str;
+            return str;
+        }
+
+        function reprocessExcelPreview() {
+            const rjK = document.getElementById('mapColRj')?.value;
+            const nK = document.getElementById('mapColName')?.value;
+            const wK = document.getElementById('mapColWa')?.value;
+            const cK = document.getElementById('mapColRegCode')?.value;
+            const sK = document.getElementById('mapColPayStatus')?.value;
+            const importOrder = document.getElementById('importOrderSelect')?.value || 'BOTTOM_TO_TOP';
+
+            if(!rawExcelJson || !nK) return;
+            
+            let rowsToProcess = [...rawExcelJson];
+            if (importOrder === 'BOTTOM_TO_TOP') {
+                rowsToProcess.reverse();
+            }
+
+            let v=0, d=0, nRj = getNextRjNumber();
+            pendingImportData = rowsToProcess.map(r => {
+                const name = String(r[nK]||'').trim();
+                const wa = wK ? cleanPhoneNumber(r[wK]) : '';
+                const regCode = cK ? String(r[cK]||'').trim() : '';
+                const payStatus = sK ? String(r[sK]||'').trim() : 'SETUJUI';
+                
+                let rawRj = rjK ? String(r[rjK]||'').trim() : '';
+                let formattedRj = '';
+                if (rawRj) {
+                    if (/^\d+$/.test(rawRj)) {
+                        formattedRj = `RJ-${String(rawRj).padStart(3, '0')}`;
+                    } else if (!rawRj.toUpperCase().startsWith('RJ-')) {
+                        formattedRj = `RJ-${rawRj.toUpperCase()}`;
+                    } else {
+                        formattedRj = rawRj.toUpperCase();
+                    }
+                }
+
+                if(!name) return {status:'ERR'};
+                
+                const existingWa = wa && wa.length > 5 ? participants.find(p => p.wa === wa) : null;
+                const existingReg = regCode && regCode.length > 2 ? participants.find(p => p.regCode === regCode) : null;
+                const existingRj = formattedRj ? participants.find(p => p.rjNo === formattedRj) : null;
+
+                const conflictOwner = existingRj || existingReg || existingWa;
+
+                if(conflictOwner) { 
+                    d++; 
+                    let reason = 'Duplikat Data';
+                    if (existingRj) reason = `RJ-Bentrok (${existingRj.rjNo} milik ${existingRj.name})`;
+                    else if (existingReg) reason = `RegCode Dipakai (${existingReg.name})`;
+                    else if (existingWa) reason = `WA Dipakai (${existingWa.name})`;
+
+                    return {name, wa, regCode, payStatus, status:'DUP', rj: formattedRj || '-', reason}; 
+                }
+                
+                v++;
+                const finalRj = formattedRj || `RJ-${String(nRj++).padStart(3,'0')}`;
+                return {name, wa, regCode, payStatus, status:'VAL', rj: finalRj, reason: 'OK'};
+            });
+
+            document.getElementById('importValidNum').innerText = v;
+            document.getElementById('importDupNum').innerText = d;
+            
+            const tbody = document.getElementById('importPreviewTableBody');
+            if (tbody) {
+                tbody.innerHTML = pendingImportData.filter(i=>i.status!=='ERR').map(i=>`
+                    <tr class="${i.status==='DUP'?'bg-amber-50 text-slate-400':''}">
+                        <td class="p-2.5 font-mono font-bold text-red-600">${i.rj||'-'}</td>
+                        <td class="p-2.5 font-medium">${i.name}</td>
+                        <td class="p-2.5 text-slate-500 font-mono">${i.wa||'-'}</td>
+                        <td class="p-2.5 text-emerald-700 font-mono font-bold">${i.regCode||'-'}</td>
+                        <td class="p-2.5 text-slate-700 font-medium">${i.payStatus||'SETUJUI'}</td>
+                        <td class="p-2.5 text-[10px] font-bold">${i.status==='VAL'?'<span class="text-emerald-600">VALID</span>':`<span class="text-amber-600">${i.reason}</span>`}</td>
+                    </tr>
+                `).join('');
+            }
+            document.getElementById('importPreviewContainer')?.classList.remove('hidden');
+        }
+
+        function executeImport() {
+            if(!pendingImportData) return;
+            let c=0;
+            pendingImportData.forEach(i => {
+                if(i.status === 'VAL') {
+                    const finalRegCode = i.regCode || i.rj;
+                    const finalBarcode = i.regCode ? i.regCode.toUpperCase() : i.rj;
+
+                    participants.push({
+                        id: 'P-'+Math.random().toString(36).substr(2,9),
+                        rjNo: i.rj, 
+                        name: i.name, 
+                        wa: i.wa,
+                        regCode: finalRegCode,
+                        payStatus: i.payStatus || 'SETUJUI',
+                        barcode: finalBarcode,
+                        attendanceStatus: 'BELUM_HADIR', 
+                        checkInTime: '-'
+                    });
+                    c++;
+                }
+            });
+            saveToStorage();
+            cancelImport();
+            showToast(`${c} Data Peserta Berhasil Diimport! Kode Pendaftaran Disinkronkan.`, "success");
+            switchTab('participants');
+        }
+
+        function cancelImport() {
+            rawExcelJson = null;
+            pendingImportData = null;
+            document.getElementById('importPreviewContainer')?.classList.add('hidden');
+            const fileInput = document.getElementById('excelFileInput');
+            if (fileInput) fileInput.value = '';
+        }
+
+        function openWalkInModal() {
+            const nextRj = `RJ-${String(getNextRjNumber()).padStart(3,'0')}`;
+            document.getElementById('walkInRjNo').value = nextRj;
+            document.getElementById('walkInName').value = '';
+            document.getElementById('walkInWa').value = '';
+            document.getElementById('walkInModal')?.classList.remove('hidden');
+        }
+
+        function closeWalkInModal() {
+            document.getElementById('walkInModal')?.classList.add('hidden');
+        }
+
+        function executeWalkInRegistration(e) {
+            e.preventDefault();
+            const rj = document.getElementById('walkInRjNo').value;
+            const name = document.getElementById('walkInName').value.trim();
+            const wa = cleanPhoneNumber(document.getElementById('walkInWa').value);
+            const mode = document.querySelector('input[name="walkInMode"]:checked')?.value || 'PAIR_PHYSICAL';
+
+            if (!name) return;
+
+            const newId = 'P-' + Math.random().toString(36).substr(2,9);
+
+            const newParticipant = {
+                id: newId,
+                rjNo: rj,
+                name: name,
+                wa: wa,
+                regCode: rj,
+                payStatus: 'SETUJUI',
+                barcode: rj,
+                attendanceStatus: (mode === 'AUTO_CHECKIN') ? 'HADIR' : 'BELUM_HADIR',
+                checkInTime: (mode === 'AUTO_CHECKIN') ? new Date().toLocaleTimeString('id-ID', { hour12: false }) : '-'
+            };
+
+            participants.push(newParticipant);
+            saveToStorage();
+            closeWalkInModal();
+            renderParticipantTable();
+            renderDashboard();
+
+            if (mode === 'PAIR_PHYSICAL') {
+                openPairWristbandModal(newId);
+                showToast(`Peserta ${name} (${rj}) terdaftar! Silakan scan QR gelang fisik cadangan.`, 'info');
+            } else if (mode === 'E_BADGE') {
+                showDigitalQrModal(newId);
+                showToast(`E-Badge QR berhasil dibuat untuk ${name} (${rj}).`, 'success');
+            } else if (mode === 'AUTO_CHECKIN') {
+                logHistory(rj, rj, name, 'BERHASIL (WALK-IN)');
+                showToast(`Walk-In ${name} (${rj}) langsung Check-In HADIR!`, 'success');
+                playAudio('success');
+            }
+        }
+
+        function openPairWristbandModal(id) {
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+            activePairingParticipantId = id;
+            
+            document.getElementById('pairTargetParticipant').innerText = `${p.rjNo} - ${p.name}`;
+            const input = document.getElementById('pairBarcodeInput');
+            input.value = p.barcode || '';
+            
+            document.getElementById('pairWristbandModal')?.classList.remove('hidden');
+            setTimeout(() => input.focus(), 200);
+        }
+
+        function closePairWristbandModal() {
+            activePairingParticipantId = null;
+            document.getElementById('pairWristbandModal')?.classList.add('hidden');
+        }
+
+        function confirmPairWristband() {
+            if (!activePairingParticipantId) return;
+            const p = participants.find(item => item.id === activePairingParticipantId);
+            const inputVal = document.getElementById('pairBarcodeInput').value.trim().toUpperCase();
+
+            if (!inputVal) {
+                showToast("Kode gelang tidak boleh kosong.", "error");
+                return;
+            }
+
+            p.barcode = inputVal;
+            saveToStorage();
+            closePairWristbandModal();
+            renderParticipantTable();
+            showToast(`Gelang ${inputVal} dipasangkan ke ${p.name} (${p.rjNo})!`, "success");
+            playAudio('success');
+        }
+
+        function showDigitalQrModal(id) {
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+
+            document.getElementById('digitalQrRj').innerText = p.rjNo;
+            document.getElementById('digitalQrName').innerText = p.name;
+            
+            const box = document.getElementById('digitalQrBox');
+            box.innerHTML = '';
+            
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(box, {
+                    text: p.barcode || p.regCode || p.rjNo,
+                    width: 190,
+                    height: 190,
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            }
+
+            document.getElementById('digitalQrModal')?.classList.remove('hidden');
+        }
+
+        function closeDigitalQrModal() {
+            document.getElementById('digitalQrModal')?.classList.add('hidden');
+        }
+
+        function openEditModal(id) {
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+
+            document.getElementById('editParticipantId').value = p.id;
+            document.getElementById('editRjNo').value = p.rjNo || '';
+            document.getElementById('editName').value = p.name || '';
+            document.getElementById('editWa').value = p.wa || '';
+            document.getElementById('editRegCode').value = p.regCode || '';
+            
+            const isApproved = isPaymentApproved(p.payStatus);
+            document.getElementById('editPayStatus').value = isApproved ? 'SETUJUI' : 'BELUM_BAYAR';
+
+            document.getElementById('editParticipantModal')?.classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editParticipantModal')?.classList.add('hidden');
+        }
+
+        function executeEditParticipant(e) {
+            e.preventDefault();
+            const id = document.getElementById('editParticipantId').value;
+            const p = participants.find(item => item.id === id);
+            if (!p) return;
+
+            const name = document.getElementById('editName').value.trim();
+            const wa = cleanPhoneNumber(document.getElementById('editWa').value);
+            const regCode = document.getElementById('editRegCode').value.trim() || p.rjNo;
+            const payStatus = document.getElementById('editPayStatus').value;
+
+            if (!name) return;
+
+            p.name = name;
+            p.wa = wa;
+            p.regCode = regCode;
+            p.payStatus = payStatus;
+            p.barcode = regCode.toUpperCase();
+
+            saveToStorage();
+            closeEditModal();
+            renderParticipantTable();
+            renderDashboard();
+            showToast(`Data peserta ${p.rjNo} (${name}) berhasil diperbarui!`, 'success');
+        }
+
+        function openAddModal() {
+            const nextRj = `RJ-${String(getNextRjNumber()).padStart(3,'0')}`;
+            document.getElementById('addRjNo').value = nextRj;
+            document.getElementById('addName').value = '';
+            document.getElementById('addWa').value = '';
+            document.getElementById('addRegCode').value = '';
+            document.getElementById('addParticipantModal')?.classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addParticipantModal')?.classList.add('hidden');
+        }
+
+        function executeAddParticipant(e) {
+            e.preventDefault();
+            const rj = document.getElementById('addRjNo').value;
+            const name = document.getElementById('addName').value.trim();
+            const wa = cleanPhoneNumber(document.getElementById('addWa').value);
+            const regCode = document.getElementById('addRegCode').value.trim() || rj;
+            const payStatus = document.getElementById('addPayStatus').value;
+
+            if (!name) return;
+
+            participants.push({
+                id: 'P-'+Math.random().toString(36).substr(2,9),
+                rjNo: rj,
+                name: name,
+                wa: wa,
+                regCode: regCode,
+                payStatus: payStatus,
+                barcode: regCode.toUpperCase(),
+                attendanceStatus: 'BELUM_HADIR',
+                checkInTime: '-'
+            });
+
+            saveToStorage();
+            closeAddModal();
+            renderParticipantTable();
+            renderDashboard();
+            showToast(`Peserta ${name} (${rj}) berhasil ditambahkan!`, 'success');
+        }
+
+        function deleteParticipant(id) {
+            participants = participants.filter(p => p.id !== id);
+            saveToStorage();
+            renderParticipantTable();
+            renderDashboard();
+            showToast("Peserta berhasil dihapus.", "success");
+        }
+
+        function openClearDataModal() {
+            document.getElementById('clearDataModal')?.classList.remove('hidden');
+        }
+
+        function closeClearDataModal() {
+            document.getElementById('clearDataModal')?.classList.add('hidden');
+        }
+
+        function executeClearAllData() {
+            participants = [];
+            scanHistory = [];
+            saveToStorage();
+            closeClearDataModal();
+            renderDashboard();
+            renderParticipantTable();
+            renderHistoryTable();
+            showToast("Seluruh data peserta berhasil dihapus.", "success");
+        }
+
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toastNotification');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            if (!toast || !toastMsg || !toastIcon) return;
+
+            toastMsg.innerText = msg;
+            
+            if (type === 'success') {
+                toastIcon.className = "fa-solid fa-circle-check text-emerald-400";
+            } else if (type === 'error') {
+                toastIcon.className = "fa-solid fa-triangle-exclamation text-red-400";
+            } else {
+                toastIcon.className = "fa-solid fa-info-circle text-blue-400";
+            }
+
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        window.onload = function() {
+            loadFromStorage();
+            
+            setInterval(() => {
+                const now = new Date();
+                const clockEl = document.getElementById('realtimeClock');
+                if (clockEl) clockEl.innerText = now.toLocaleTimeString('id-ID', { hour12: false });
+            }, 1000);
+
+            window.addEventListener('click', function() {
+                initAudioContext();
+            }, { once: true });
+
+            let usbTimer = null;
+            const usbInput = document.getElementById('usbScannerInput');
+
+            if (usbInput) {
+                usbInput.addEventListener('input', function(e) {
+                    clearTimeout(usbTimer);
+                    usbTimer = setTimeout(() => {
+                        const val = e.target.value.trim();
+                        if (val.length >= 3) {
+                            processBarcodeScan(val);
+                        }
+                    }, 200);
+                });
+
+                usbInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = e.target.value.trim();
+                        if (val.length >= 2) {
+                            processBarcodeScan(val);
+                        }
+                    }
+                });
+            }
+
+            switchTab('dashboard');
+        };
+    </script>
+</body>
+</html>
